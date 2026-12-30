@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>진북 찾기 워크북 앱 | AX 시대, 흔들리는 나침반이 진북을 찾는다</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #3b82f6;
+      --accent: #0d9488;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 80px; }
+    .container { max-width: 520px; margin: 0 auto; padding: 16px; }
+    
+    /* 잠금 화면 */
+    #lock-screen {
+      position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px;
+    }
+    .lock-card {
+      background: #fff; border-radius: 20px; padding: 32px 24px; width: 100%; max-width: 380px; text-align: center;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    .lock-card h1 { font-size: 1.35rem; color: var(--primary); margin-bottom: 8px; }
+    .lock-card p { font-size: 0.9rem; color: var(--muted); margin-bottom: 20px; line-height: 1.5; }
+    .lock-card input {
+      width: 100%; padding: 14px; border: 2px solid var(--border); border-radius: 12px;
+      font-size: 1rem; text-align: center; letter-spacing: 2px; margin-bottom: 12px; text-transform: uppercase;
+    }
+    .lock-card button {
+      width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none;
+      border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer;
+    }
+    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 12px; }
+
+    /* 헤더 */
+    header {
+      background: var(--primary); color: #fff; padding: 18px 20px; border-radius: 0 0 20px 20px;
+      box-shadow: 0 4px 12px rgba(30,58,138,0.15); margin-bottom: 16px;
+    }
+    header .badge { font-size: 0.72rem; background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 99px; display: inline-block; margin-bottom: 6px; }
+    header h2 { font-size: 1.2rem; }
+    .progress-wrap { margin-top: 12px; background: rgba(255,255,255,0.2); border-radius: 99px; height: 8px; overflow: hidden; }
+    .progress-bar { height: 100%; background: #38bdf8; width: 0%; transition: width 0.3s ease; }
+    .progress-text { font-size: 0.75rem; margin-top: 4px; text-align: right; opacity: 0.9; }
+
+    /* 카드 & 폼 */
+    .card {
+      background: var(--card); border-radius: 16px; padding: 18px; margin-bottom: 14px;
+      border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(15,23,42,0.04);
+    }
+    .card h3 { font-size: 1.05rem; color: var(--primary); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .card p.desc { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; line-height: 1.45; }
+    label.field-label { display: block; font-size: 0.85rem; font-weight: 700; margin: 12px 0 6px; color: var(--text); }
+    input[type="text"], textarea, select {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 0.92rem; background: #f8fafc;
+    }
+    textarea { resize: vertical; min-height: 68px; }
+
+    /* RIASEC 체크리스트 */
+    .riasec-group { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+    .riasec-title { display: flex; justify-content: space-between; font-size: 0.92rem; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+    .check-item {
+      display: flex; align-items: flex-start; gap: 8px; font-size: 0.84rem; padding: 6px 0; cursor: pointer;
+    }
+    .check-item input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--primary); }
+    .result-box {
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 14px; margin-top: 14px;
+      text-align: center;
+    }
+    .result-box .code { font-size: 1.4rem; font-weight: 800; color: var(--primary); margin: 4px 0; }
+
+    /* 프롬프트 박스 */
+    .prompt-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 14px; font-size: 0.82rem;
+      line-height: 1.55; white-space: pre-wrap; margin-top: 8px; max-height: 300px; overflow-y: auto;
+    }
+    .btn {
+      display: inline-block; width: 100%; padding: 12px; border-radius: 10px; border: none;
+      font-size: 0.95rem; font-weight: 700; cursor: pointer; margin-top: 10px; text-align: center;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+
+    /* 탭 전환 */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* 하단 내비게이션 */
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; padding: 8px 0 10px; z-index: 100;
+    }
+    nav.bottom-nav button {
+      background: none; border: none; color: var(--muted); font-size: 0.72rem; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; width: 25%;
+    }
+    nav.bottom-nav button.active { color: var(--primary); font-weight: 700; }
+    nav.bottom-nav button span.icon { font-size: 1.2rem; }
+    .summary-chip {
+      display: inline-block; background: #e0e7ff; color: var(--primary); font-size: 0.8rem;
+      padding: 4px 10px; border-radius: 99px; margin: 3px 3px 0 0; font-weight: 600;
+    }
+    .toast {
+      position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 0.85rem;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 200;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- 구매자 인증 잠금 화면 -->
+  <div id="lock-screen">
+    <div class="lock-card">
+      <h1>🧭 진북 찾기 워크북</h1>
+      <p>전자책 <strong>《AX 시대, 흔들리는 나침반이 진북을 찾는다》</strong><br>독자 전용 탐색 앱입니다.</p>
+      <input type="text" id="access-code" placeholder="입장 코드 입력" />
+      <button onclick="unlockApp()">탐색 시작하기</button>
+      <div class="hint">테스트용 입장 코드: <strong>TRUENORTH2027</strong></div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 -->
+  <header>
+    <div class="container" style="padding:0;">
+      <span class="badge">전자책 연동 인터랙티브 워크북</span>
+      <h2>나의 진북(眞北) 탐색 대시보드</h2>
+      <div class="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+      <div class="progress-text" id="progress-text">진행률 0%</div>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- 홈 -->
+    <section id="page-home" class="page active">
+      <div class="card">
+        <h3>✨ 나의 현재 특성 요약</h3>
+        <p class="desc">각 단계를 입력하면 아래 요약과 [AI 코치] 프롬프트가 실시간으로 자동 완성됩니다.</p>
+        <div id="home-summary">
+          <p style="font-size:0.85rem; color:var(--muted);">아직 입력된 데이터가 없습니다. <strong>STEP 1</strong>부터 시작해 보세요!</p>
+        </div>
+        <button class="btn btn-primary" onclick="goTab('step1')">STEP 1. 4대 특성 분석 시작 →</button>
+      </div>
+      <div class="card">
+        <h3>🗺️ 전체 탐색 프로세스</h3>
+        <p class="desc">1. <strong>4대 특성 분석:</strong> 가치관 · 강점 · 성격장점 · 흥미(RIASEC)<br>
+           2. <strong>직무·산업·기업 탐색:</strong> 지원기능 vs 주요기능 및 좌표 설정<br>
+           3. <strong>AI 코치 연동:</strong> 내 데이터가 담긴 완성형 프롬프트 원클릭 복사</p>
+      </div>
+    </section>
+
+    <!-- STEP 1: 4대 특성 분석 -->
+    <section id="page-step1" class="page">
+      <div class="card">
+        <h3>STEP 1. 나의 4대 특성 입력</h3>
+        <label class="field-label">① 핵심 가치관 TOP 3</label>
+        <input type="text" id="val-input" placeholder="예: 자율성, 성장 가능성, 성취감" oninput="saveData()" />
+
+        <label class="field-label">② 대표 강점 (★ 경험 근거 포함)</label>
+        <input type="text" id="str-input" placeholder="예: 논리적 분석(설문 200건 정리), 기획력" oninput="saveData()" />
+
+        <label class="field-label">③ 대표 성격장점 & 타인 피드백</label>
+        <input type="text" id="chr-input" placeholder="예: 책임감 강한, 침착한 / 믿음직하다는 평가" oninput="saveData()" />
+
+        <label class="field-label">④ 현재 전공 및 학년</label>
+        <input type="text" id="major-input" placeholder="예: 경영학과 / 2학년" oninput="saveData()" />
+      </div>
+
+      <div class="card">
+        <h3>🧭 홀랜드(RIASEC) 흥미 36문항 자가진단</h3>
+        <p class="desc">즐겁거나 자연스럽게 끌리는 문항에 체크하면 상위 2개 흥미코드가 자동 계산됩니다.</p>
+        <div id="riasec-container"></div>
+        <div class="result-box">
+          <div style="font-size:0.82rem; color:var(--muted);">나의 대표 흥미코드 (상위 2개)</div>
+          <div class="code" id="riasec-result">체크해 주세요</div>
+          <div id="riasec-scores" style="font-size:0.78rem; color:var(--muted);"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: 직무·산업·기업 탐색 -->
+    <section id="page-step2" class="page">
+      <div class="card">
+        <h3>STEP 2. 커리어 3대 좌표 설정</h3>
+        <label class="field-label">① 선호 직무 기능 (마이클 포터 가치사슬)</label>
+        <select id="func-input" onchange="saveData()">
+          <option value="">선택해 주세요</option>
+          <option value="주요기능(R&D·조달·생산·영업/마케팅)">주요기능 (R&D · 조달 · 생산 · 영업/마케팅)</option>
+          <option value="지원기능(인사·경영관리·재무·법무·IT인프라)">지원기능 (인사 · 경영관리 · 재무 · 법무 · IT인프라)</option>
+          <option value="아직 탐색 중(비교 필요)">아직 탐색 중 (비교 필요)</option>
+        </select>
+
+        <label class="field-label">② 관심 산업 · 기업 · 희망 직무</label>
+        <input type="text" id="target-input" placeholder="예: IT플랫폼 / 네이버 / 서비스 기획(PM)" oninput="saveData()" />
+
+        <label class="field-label">③ 피하고 싶은 비선호 환경</label>
+        <input type="text" id="avoid-input" placeholder="예: 야외 활동, 지나치게 수직적인 분위기" oninput="saveData()" />
+
+        <label class="field-label">④ 최근 경험 에피소드 (선택 입력)</label>
+        <textarea id="exp-input" placeholder="예: 교내 축제 홍보 담당으로 인스타 유입이 적어 당일 오프라인 전단지를 나눠주며 모객했다." oninput="saveData()"></textarea>
+      </div>
+    </section>
+
+    <!-- STEP 3: AI 코치 프롬프트 -->
+    <section id="page-step3" class="page">
+      <div class="card">
+        <h3>🤖 맞춤형 AI 코치 프롬프트</h3>
+        <p class="desc">입력하신 4대 특성과 직무 좌표가 아래 프롬프트에 자동으로 채워졌습니다. 복사해서 챗GPT나 제미나이에 붙여 넣어 보세요!</p>
+        <select id="prompt-type" onchange="updatePrompt()">
+          <option value="coach">1. 전속 커리어 코치 세팅 (종합)</option>
+          <option value="job">2. 지원기능 vs 주요기능 직무 매칭</option>
+          <option value="rewrite">3. 일상 경험 → 직무 역량(KSA) 리라이트</option>
+        </select>
+        <div class="prompt-box" id="prompt-output"></div>
+        <button class="btn btn-accent" onclick="copyPrompt()">📋 완성형 프롬프트 원클릭 복사</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 하단 탭 내비게이션 -->
+  <nav class="bottom-nav">
+    <button class="active" onclick="goTab('home')" id="nav-home"><span class="icon">🏠</span>홈</button>
+    <button onclick="goTab('step1')" id="nav-step1"><span class="icon">🧭</span>4대 특성</button>
+    <button onclick="goTab('step2')" id="nav-step2"><span class="icon">🗺️</span>직무 탐색</button>
+    <button onclick="goTab('step3')" id="nav-step3"><span class="icon">🤖</span>AI 코치</button>
+  </nav>
+
+  <div class="toast" id="toast">복사되었습니다!</div>
+
+  <script>
+    const RIASEC_DATA = [
+      { code: "R", name: "R. 현실형 (Realistic)", items: [
+        "기계를 다루거나 고치는 것을 좋아한다.",
+        "손으로 무언가를 만들거나 조립하는 것을 즐긴다.",
+        "야외활동이나 신체를 쓰는 일을 선호한다.",
+        "실용적인 것을 선호하고 감정보다는 사실을 중시한다.",
+        "구조화된 환경에서 명확한 지시를 받는 것이 편하다.",
+        "농업, 건축, 기계, 전기 분야에 관심이 있다."
+      ]},
+      { code: "I", name: "I. 탐구형 (Investigative)", items: [
+        "문제를 깊이 있게 분석하고 해결하는 것을 좋아한다.",
+        "수학, 과학, 논리적 사고에 흥미가 있다.",
+        "독립적으로 연구하거나 탐색하는 걸 선호한다.",
+        "복잡한 정보나 데이터를 다루는 것이 흥미롭다.",
+        "호기심이 많고 '왜 그런지' 파고드는 편이다.",
+        "과학자, 연구자, 데이터 분석가에 관심이 있다."
+      ]},
+      { code: "A", name: "A. 예술형 (Artistic)", items: [
+        "창의적인 표현(글쓰기, 그림, 영상 등)을 좋아한다.",
+        "독창적인 아이디어나 디자인을 떠올리는 것을 즐긴다.",
+        "감성적이고 자유로운 환경에서 일하는 걸 선호한다.",
+        "규칙보다는 개성과 표현을 중시한다.",
+        "음악, 미술, 문학, 영상 제작에 흥미가 있다.",
+        "예술가, 작가, 디자이너에 관심이 있다."
+      ]},
+      { code: "S", name: "S. 사회형 (Social)", items: [
+        "사람들과 소통하고 도와주는 것을 좋아한다.",
+        "친구의 고민을 잘 들어주는 편이다.",
+        "교육, 상담, 복지 등 사람 중심의 일에 관심이 많다.",
+        "협력적인 분위기에서 일하는 것을 선호한다.",
+        "타인의 감정을 잘 이해하고 공감하는 편이다.",
+        "봉사활동, 멘토링 등 대인관계 활동이 즐겁다."
+      ]},
+      { code: "E", name: "E. 기업형 (Enterprising)", items: [
+        "리더십을 발휘하거나 팀을 이끄는 걸 좋아한다.",
+        "자신의 아이디어를 사람들에게 설득하는 걸 즐긴다.",
+        "성과 중심, 목표 설정에 도전하는 걸 선호한다.",
+        "사업, 마케팅, 영업 활동에 흥미가 있다.",
+        "적극적이고 경쟁적인 분위기가 잘 맞는다.",
+        "기업가, 영업사원, 전략기획자에 관심이 있다."
+      ]},
+      { code: "C", name: "C. 관습형 (Conventional)", items: [
+        "일정, 자료, 숫자를 꼼꼼하게 정리하는 것을 좋아한다.",
+        "명확한 규칙과 매뉴얼에 따라 일하는 것이 편하다.",
+        "계획을 세우고 마감 기한을 철저히 지킨다.",
+        "회계, 사무, 데이터 관리, 행정 업무에 흥미가 있다.",
+        "정확하고 안정적인 환경에서 일하길 선호한다.",
+        "체계적으로 시스템을 운영하는 일에 보람을 느낀다."
+      ]}
+    ];
+
+    function unlockApp() {
+      const code = document.getElementById("access-code").value.trim().toUpperCase();
+      if (code === "TRUENORTH2027") {
+        document.getElementById("lock-screen").style.display = "none";
+      } else {
+        alert("입장 코드가 올바르지 않습니다. (테스트 코드: TRUENORTH2027)");
+      }
+    }
+
+    function goTab(tab) {
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll("nav.bottom-nav button").forEach(b => b.classList.remove("active"));
+      document.getElementById("page-" + tab).classList.add("active");
+      document.getElementById("nav-" + tab).classList.add("active");
+      window.scrollTo(0, 0);
+      if (tab === "step3") updatePrompt();
+    }
+
+    function renderRiasec() {
+      const container = document.getElementById("riasec-container");
+      container.innerHTML = RIASEC_DATA.map(g => `
+        <div class="riasec-group">
+          <div class="riasec-title"><span>${g.name}</span><span id="score-${g.code}">0 / 6</span></div>
+          ${g.items.map((txt, idx) => `
+            <label class="check-item">
+              <input type="checkbox" data-code="${g.code}" onchange="calcRiasec()" />
+              <span>${txt}</span>
+            </label>
+          `).join("")}
+        </div>
+      `).join("");
+    }
+
+    let topRiasecCode = "";
+    function calcRiasec() {
+      const counts = { R: 0, I: 0, A: 0, S: 0, E: 0, C: 0 };
+      document.querySelectorAll('input[data-code]:checked').forEach(el => counts[el.dataset.code]++);
+      Object.keys(counts).forEach(k => {
+        document.getElementById("score-" + k).textContent = `${counts[k]} / 6`;
+      });
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      if (sorted[0][1] > 0) {
+        topRiasecCode = sorted[0][0] + (sorted[1][1] > 0 ? sorted[1][0] : "");
+        document.getElementById("riasec-result").textContent = topRiasecCode + "형";
+        document.getElementById("riasec-scores").textContent = sorted.map(([k, v]) => `${k}:${v}`).join(" · ");
+      } else {
+        topRiasecCode = "";
+        document.getElementById("riasec-result").textContent = "체크해 주세요";
+        document.getElementById("riasec-scores").textContent = "";
+      }
+      saveData();
+    }
+
+    function getData() {
+      return {
+        val: document.getElementById("val-input").value.trim(),
+        str: document.getElementById("str-input").value.trim(),
+        chr: document.getElementById("chr-input").value.trim(),
+        major: document.getElementById("major-input").value.trim(),
+        riasec: topRiasecCode ? topRiasecCode + "형" : "",
+        func: document.getElementById("func-input").value,
+        target: document.getElementById("target-input").value.trim(),
+        avoid: document.getElementById("avoid-input").value.trim(),
+        exp: document.getElementById("exp-input").value.trim()
+      };
+    }
+
+    function saveData() {
+      const d = getData();
+      const fields = [d.val, d.str, d.chr, d.major, d.riasec, d.func, d.target];
+      const filled = fields.filter(Boolean).length;
+      const pct = Math.round((filled / fields.length) * 100);
+      document.getElementById("progress-bar").style.width = pct + "%";
+      document.getElementById("progress-text").textContent = `진행률 ${pct}%`;
+
+      const summary = document.getElementById("home-summary");
+      if (filled === 0) {
+        summary.innerHTML = '<p style="font-size:0.85rem; color:var(--muted);">아직 입력된 데이터가 없습니다. <strong>STEP 1</strong>부터 시작해 보세요!</p>';
+      } else {
+        let html = "";
+        if (d.val) html += `<span class="summary-chip">가치관: ${d.val}</span>`;
+        if (d.str) html += `<span class="summary-chip">강점: ${d.str}</span>`;
+        if (d.riasec) html += `<span class="summary-chip">흥미: ${d.riasec}</span>`;
+        if (d.target) html += `<span class="summary-chip">목표: ${d.target}</span>`;
+        summary.innerHTML = html;
+      }
+      updatePrompt();
+    }
+
+    function updatePrompt() {
+      const d = getData();
+      const type = document.getElementById("prompt-type").value;
+      let text = "";
+
+      if (type === "coach") {
+        text = `[Role & Goal]
+당신은 나의 독창적인 가치관, 강점, 성격, 흥미를 바탕으로 스스로 커리어를 주도적으로 설계하도록 돕는 '나만의 전속 커리어 코치'입니다.
+
+[My Personal Profile]
+- 가치관: ${d.val || "[미입력]"}
+- 강점(근거): ${d.str || "[미입력]"}
+- 성격장점 및 피드백: ${d.chr || "[미입력]"}
+- 흥미코드(RIASEC): ${d.riasec || "[미입력]"}
+- 전공 및 학년: ${d.major || "[미입력]"}
+- 관심 산업·기업·직무: ${d.target || "[미입력]"}
+
+[Instructions]
+1. 나의 가치관·강점·흥미가 동시에 연결되는 추천 직무 3가지와 근거를 설명해 주세요.
+2. 내가 스스로 성찰할 수 있는 질문을 2가지 던져 주세요.
+3. 이번 학기 안에 바로 실행할 수 있는 미니 프로젝트 2가지를 추천해 주세요.`;
+      } else if (type === "job") {
+        text = `[Role & Context]
+당신은 마이클 포터의 가치사슬 모델과 실제 채용 시장 직무 분류(지원기능 vs 주요기능)를 바탕으로 나에게 맞는 직무 좌표를 진단해 주는 '전략 직무 매칭 코치'입니다.
+
+[My Personal Traits]
+- 가치관: ${d.val || "[미입력]"}
+- 성격장점 및 강점: ${d.str || "[미입력]"} / ${d.chr || "[미입력]"}
+- 흥미유형(RIASEC): ${d.riasec || "[미입력]"}
+- 비선호 환경: ${d.avoid || "[미입력]"}
+- 분석 대상 직무 범위: ${d.target || "전체 직무 비교"}
+
+[Output Request]
+1. 주요기능 vs 지원기능 적합 비율과 핵심 근거를 진단해 주세요.
+2. 추천 직무 매칭 표를 제시하고, 피해야 할 함정 직무 1~2가지를 짚어 주세요.`;
+      } else {
+        text = `[Role & Context]
+당신은 대학 1·2학년의 일상 경험과 시행착오를 직무 역량(KSA) 언어로 번역해 주는 '경험 구조화 & 리라이트 코치'입니다.
+
+[My Raw Experience]
+- 목표 직무: ${d.target || "[미입력]"}
+- 겪었던 일과 실수·시행착오: ${d.exp || "[STEP 2에서 경험 에피소드를 입력해 주세요]"}
+
+[Output Request]
+1. 이 시행착오가 보여주는 나의 숨은 강점 키워드 2개를 짚어 주세요.
+2. K(지식)·S(기술)·A(태도) 번역 표로 정리해 주세요.
+3. 자기소개서·경험기술서에 바로 쓸 수 있는 3~4줄 문장으로 리라이트해 주세요.`;
+      }
+      document.getElementById("prompt-output").textContent = text;
+    }
+
+    function copyPrompt() {
+      const text = document.getElementById("prompt-output").textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const toast = document.getElementById("toast");
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 1800);
+      });
+    }
+
+    renderRiasec();
+    updatePrompt();
+  </script>
+</body>
+</html>
